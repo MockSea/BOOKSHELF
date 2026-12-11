@@ -247,8 +247,10 @@
     color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
   }
 
-  .downloads { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .downloads a { font: 600 11px var(--mono); padding: 10px 0; text-underline-offset: 3px; }
+  .catalogHead { flex-wrap: wrap; }
+  .headTools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0 18px; }
+  .downloads { display: inline-flex; align-items: center; gap: 12px; font: 500 12px var(--mono); color: var(--muted); }
+  .downloads a { font-weight: 600; color: var(--ink); padding: 10px 0; text-underline-offset: 3px; }
 
   @media (max-width: 760px) {
     .wrap { width: min(calc(100% - 24px), 1180px); }
@@ -331,7 +333,13 @@
     <div class="wrap">
       <div class="catalogHead">
         <h2>The catalog</h2>
-        <p class="resline" id="resline"></p>
+        <div class="headTools">
+          <p class="resline" id="resline"></p>
+          <span class="downloads">Download:
+            <a href="bookshelf.csv" download="bookshelf.csv">CSV</a>
+            <a href="bookshelf.json" download="bookshelf.json">JSON</a>
+          </span>
+        </div>
       </div>
 
       <div class="tools">
@@ -381,10 +389,6 @@
   <div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;width:min(1180px,calc(100% - 40px))">
     <span>Read off the spines, a shelf at a time.</span>
     <span id="footcount"></span>
-    <span class="downloads">Download the list:
-      <a href="bookshelf.csv" download="bookshelf.csv">CSV</a>
-      <a href="bookshelf.json" download="bookshelf.json">JSON</a>
-    </span>
   </div>
 </footer>
 
