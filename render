@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Build the BOOKSHELF page from the catalog.
 
-Reads catalog.db, writes docs/index.html. GitHub Pages serves docs/ off main,
+Reads catalog.db, writes docs/index.html plus docs/bookshelf.csv and
+docs/bookshelf.json (the same rows, public fields only). GitHub Pages serves docs/ off main,
 so the site is whatever was last committed: run this after every batch, commit
 the page next to the database it came from, and push.
 """
 
 import json
 import re
+import importlib.util
+from importlib.machinery import SourceFileLoader
 import sqlite3
 import sys
 from pathlib import Path
@@ -16,6 +19,23 @@ HERE = Path(__file__).resolve().parent
 DB = HERE / "catalog.db"
 OUT = HERE / "docs" / "index.html"
 TEMPLATE = HERE / "bookshelf.template.html"
+DOWNLOADS = ("bookshelf.csv", "bookshelf.json")
+
+# The downloads reuse the exporter in `catalog`.
+_spec = importlib.util.spec_from_loader(
+    "catalog", SourceFileLoader("catalog", str(HERE / "catalog")))
+catalog = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(catalog)
+
+# What the downloads carry: the book's own facts, as the page's record drawer
+# shows them. Left out on purpose: id, photo_id, spine, confidence, question,
+# notes (they cite photo filenames and prices) and the Open Library work ids.
+PUBLIC_FIELDS = [
+    "shelf", "position", "title", "subtitle", "authors", "publisher", "year",
+    "edition", "format", "isbn13", "isbn10", "page_count", "series",
+    "series_index", "language", "contributor", "status", "ol_first_year",
+    "subjects", "summary", "cover_url", "ol_edition",
+]
 
 TARGET = 60  # shelves in the collection, not books
 
@@ -109,6 +129,10 @@ def main():
     html = SKELETON + html.replace(marker, data)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(html)
+    # Same rows as the page, narrowed to PUBLIC_FIELDS.
+    public = [{k: r.get(k) for k in PUBLIC_FIELDS} for r in rows]
+    catalog.write_csv(public, OUT.parent / "bookshelf.csv", PUBLIC_FIELDS, safe=True)
+    catalog.write_json(public, OUT.parent / "bookshelf.json")
     done = sum(s["verified"] for s in payload["shelves"])
     print(f"{len(payload['shelves'])}/{TARGET} shelves logged, {done} verified "
           f"({len(rows)} books) -> {OUT}")

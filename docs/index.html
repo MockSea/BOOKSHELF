@@ -247,6 +247,9 @@
     color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
   }
 
+  .downloads { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .downloads a { font: 600 11px var(--mono); padding: 10px 0; text-underline-offset: 3px; }
+
   @media (max-width: 760px) {
     .wrap { width: min(calc(100% - 24px), 1180px); }
     header { height: 64px; }
@@ -378,6 +381,10 @@
   <div class="wrap" style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;width:min(1180px,calc(100% - 40px))">
     <span>Read off the spines, a shelf at a time.</span>
     <span id="footcount"></span>
+    <span class="downloads">Download the list:
+      <a href="bookshelf.csv" download="bookshelf.csv">CSV</a>
+      <a href="bookshelf.json" download="bookshelf.json">JSON</a>
+    </span>
   </div>
 </footer>
 

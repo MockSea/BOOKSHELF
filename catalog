@@ -168,18 +168,34 @@ def cmd_stats(args):
         print(f"  {shelf:<12} {n}")
 
 
+def _cell(v):
+    """Neutralise spreadsheet formulas: text from outside starting with = + - @
+    would run when the CSV is opened in Excel or Sheets."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
+def write_json(rows, out):
+    out.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def write_csv(rows, out, fields=None, safe=False):
+    """Header row, UTF-8, csv-module quoting. `safe` guards against formulas."""
+    fields = fields or (list(rows[0]) if rows else ["id", *FIELDS])
+    with out.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: _cell(r.get(k)) for k in fields} if safe else r)
+
+
 def cmd_export(args):
     con = connect()
     rows = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY shelf, position, id")]
     EXPORTS.mkdir(exist_ok=True)
     out = EXPORTS / f"catalog.{args.format}"
-    if args.format == "json":
-        out.write_text(json.dumps(rows, indent=2, ensure_ascii=False))
-    else:
-        with out.open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(rows[0]) if rows else ["id", *FIELDS])
-            w.writeheader()
-            w.writerows(rows)
+    (write_json if args.format == "json" else write_csv)(rows, out)
     print(f"{len(rows)} books -> {out}")
 
 
