@@ -38,7 +38,7 @@ HARMLESS = {"esc(next)", "esc(initial(b))"}
 class Parse(HTMLParser):
     def __init__(self, html):
         super().__init__(convert_charrefs=True)
-        self.strange, self.values = set(), []
+        self.strange, self.values, self.links = set(), [], []
         self.feed(html)
         self.close()
 
@@ -49,6 +49,8 @@ class Parse(HTMLParser):
             if name not in ATTRS:
                 self.strange.add(f"{tag} {name}=")
             self.values.append(value or "")
+            if name == "href":
+                self.links.append(value or "")
 
     def handle_data(self, data):
         self.values.append(data)
@@ -117,6 +119,21 @@ class Escaping(unittest.TestCase):
 
     def test_no_markup_once_the_script_has_run(self):
         self.assertEqual(self.problems(written([self.page])[0]), set())
+
+    def test_every_link_the_script_writes_goes_to_open_library(self):
+        for key in (None, "/books/OL1M", ".example.invalid/x", "@example.invalid",
+                    "//example.invalid/x"):
+            page = self.page
+            if key:
+                data = json.dumps(key)
+                page = re.sub(r'"ol_edition": "(?:[^"\\]|\\.)*"',
+                              lambda m: f'"ol_edition": {data}', page)
+                self.assertNotEqual(page, self.page)
+            links = [u for h in written([page])[0] for u in Parse(h).links]
+            self.assertTrue(links)
+            for u in links:
+                with self.subTest(key=key, link=u):
+                    self.assertTrue(u.startswith("https://openlibrary.org/"))
 
     def test_removing_any_esc_call_is_caught(self):
         names, pages = [], []

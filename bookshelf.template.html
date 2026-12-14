@@ -584,7 +584,7 @@ function open(b) {
     ['ISBN', esc(b.isbn13 || b.isbn10 || '')],
     ['Pages', tied ? esc(b.page_count || '') : ''],
     ['Cataloged as', tied
-      ? `<a href="https://openlibrary.org${esc(edKey)}" target="_blank" rel="noopener">${esc(edKey.split('/').pop())}</a>`
+      ? `<a href="https://openlibrary.org/${esc(edKey.replace(/^\/+/, ''))}" target="_blank" rel="noopener">${esc(edKey.split('/').pop())}</a>`
       : ''],
   ]);
 

@@ -16,7 +16,8 @@ library/
   validate            compares every row with its record and its spine
   render              the catalog -> docs/       (the public site)
   render-swipe        the catalog -> swipe.html  (private verification)
-  test_public.py      fails if anything private is in docs/ or tracked by git
+  test_public.py      fails if docs/ has a column that isn't public, or git
+                      has a file it doesn't know
   test_escaping.py    fails if text from the catalog becomes markup on the page
   page_harness.js     runs the page's script for test_escaping.py
   apply-verdicts      swipe verdicts -> the catalog
@@ -47,14 +48,32 @@ mkdir -p ~/.config/bookshelf
 echo ~/.local/share/bookshelf/catalog.db > ~/.config/bookshelf/catalog.path
 ```
 
-`--catalog PATH` on any script overrides that line for one run. With neither, or
-when the file isn't there, the script stops and says so.
+`--catalog PATH` on any script overrides that line for one run (for `catalog` it
+goes before the command: `./catalog --catalog PATH list`). With neither, or when
+the file isn't there, the script stops and says so.
 
 To start a new, empty catalog:
 
 ```sh
 mkdir -p ~/.local/share/bookshelf
 sqlite3 ~/.local/share/bookshelf/catalog.db < schema.sql
+```
+
+### A working copy that still has `catalog.db` in it
+
+Older versions of this repo tracked the catalog. **Pulling this version deletes
+`catalog.db` from the working copy**, so move the data out first:
+
+```sh
+mkdir -p ~/.local/share/bookshelf ~/.config/bookshelf
+new=~/.local/share/bookshelf/catalog.db
+ls "$new"                                # must say there is no such file
+sqlite3 catalog.db ".backup '$new'"
+for db in catalog.db "$new"; do          # the two must print the same counts
+  sqlite3 "$db" "SELECT count(*) FROM books; SELECT count(*) FROM photos; PRAGMA integrity_check"
+done
+echo "$new" > ~/.config/bookshelf/catalog.path
+git pull
 ```
 
 ### Backup
@@ -204,10 +223,11 @@ exactly what was last pushed. To add books and publish:
 ./catalog photo ~/path/to/shelf.heic --shelf 5A     # prints the photo's id
 ./catalog add title="Dune" authors="Herbert, Frank" photo_id=17 shelf=5A position=1
 ./catalog open            # what still needs an answer from Mo
-./render                  # the catalog -> docs/
-python3 -m unittest       # nothing private in docs/ or in any other file here
-git add docs && git commit -m "catalog: <what changed>" && git push
+./render && python3 -m unittest && git add docs && git commit -m "catalog: <what changed>" && git push
 ```
+
+The last line builds `docs/`, then checks it. If a check fails, nothing is
+committed or pushed.
 
 `./enrich` and the passes after it are optional, between adding and rendering.
 A rendered page is a snapshot, so a change to the catalog shows up on the site

@@ -67,7 +67,8 @@ def freetext(book):
 
 
 def main():
-    con = location.connect(location.flag())
+    args = location.parser(__doc__).parse_args()
+    con = location.connect(args.catalog)
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE enrich_source = 'none' OR enriched_at IS NULL "

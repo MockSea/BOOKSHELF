@@ -7,7 +7,7 @@ Status is the only thing that matters when the data gets used later:
   confirmed   - Mo confirmed it, or it was checked against a catalog record
 """
 
-import argparse, csv, json, os, shutil, sys
+import csv, json, os, shutil, sys
 from pathlib import Path
 
 import location
@@ -198,42 +198,49 @@ def cmd_export(args):
 
 
 def main():
-    p = argparse.ArgumentParser(prog="catalog", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
-    location.add_flag(p)
+    p = location.parser(__doc__)
+    p.prog = "catalog"
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    s = sub.add_parser("photo", help="file a shelf photo and get its id")
+    s = sub.add_parser("photo", allow_abbrev=False,
+                       help="file a shelf photo and get its id")
     s.add_argument("path")
     s.add_argument("--shelf")
     s.add_argument("--note")
     s.set_defaults(func=cmd_photo)
 
-    s = sub.add_parser("add", help="add a book: catalog add title=Dune authors='Herbert, Frank'")
+    s = sub.add_parser("add", allow_abbrev=False,
+                       help="add a book: catalog add title=Dune authors='Herbert, Frank'")
     s.add_argument("fields", nargs="+")
     s.set_defaults(func=cmd_add)
 
-    s = sub.add_parser("set", help="edit a book: catalog set 12 year=1965 status=confirmed")
+    s = sub.add_parser("set", allow_abbrev=False,
+                       help="edit a book: catalog set 12 year=1965 status=confirmed")
     s.add_argument("id", type=int)
     s.add_argument("fields", nargs="+")
     s.set_defaults(func=cmd_set)
 
-    s = sub.add_parser("confirm", help="mark ids confirmed and clear their question")
+    s = sub.add_parser("confirm", allow_abbrev=False,
+                       help="mark ids confirmed and clear their question")
     s.add_argument("ids", nargs="+", type=int)
     s.set_defaults(func=cmd_confirm)
 
-    s = sub.add_parser("list", help="list books")
+    s = sub.add_parser("list", allow_abbrev=False,
+                       help="list books")
     s.add_argument("--shelf")
     s.add_argument("--status", choices=["unverified", "needs_input", "confirmed"])
     s.set_defaults(func=cmd_list)
 
-    s = sub.add_parser("open", help="everything waiting on Mo, with the question")
+    s = sub.add_parser("open", allow_abbrev=False,
+                       help="everything waiting on Mo, with the question")
     s.set_defaults(func=cmd_open)
 
-    s = sub.add_parser("stats", help="counts by status and shelf")
+    s = sub.add_parser("stats", allow_abbrev=False,
+                       help="counts by status and shelf")
     s.set_defaults(func=cmd_stats)
 
-    s = sub.add_parser("export", help="write exports/catalog.json or .csv")
+    s = sub.add_parser("export", allow_abbrev=False,
+                       help="write exports/catalog.json or .csv")
     s.add_argument("--format", choices=["json", "csv"], default="json")
     s.set_defaults(func=cmd_export)
 

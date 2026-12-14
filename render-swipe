@@ -26,8 +26,8 @@ FIELDS = (
 ).split()
 
 
-def books():
-    con = location.connect(location.flag())
+def books(given=None):
+    con = location.connect(given)
     rows = con.execute(
         f"SELECT {', '.join(FIELDS)} FROM books ORDER BY shelf, position, id")
     return [{k: v for k, v in dict(r).items() if v not in (None, "")}
@@ -35,9 +35,10 @@ def books():
 
 
 def main():
+    args = location.parser(__doc__).parse_args()
     if not TEMPLATE.exists():
         sys.exit(f"missing {TEMPLATE}")
-    rows = books()
+    rows = books(args.catalog)
     for r in rows:
         r.setdefault("title", "Untitled")
     html = TEMPLATE.read_text()

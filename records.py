@@ -465,8 +465,8 @@ def _spine_volume(spine):
 
 # --- passes ----------------------------------------------------------------
 
-def connect():
-    return location.connect(location.flag())
+def connect(given=None):
+    return location.connect(given)
 
 
 def ask(con, book, question):
@@ -492,14 +492,14 @@ def note(con, book, text):
     book["notes"] = n
 
 
-def subtitles_pass():
+def subtitles_pass(given=None):
     """Fill subtitles, and complete cut-off titles, from the matched records.
 
     Idempotent: a book with a subtitle is never rewritten (that subtitle was
     read off the spine, or by an earlier run of this), and a title is only
     lengthened when the edition and the work agree on the longer one.
     """
-    con = connect()
+    con = connect(given)
     rows = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY id")]
     filled = titled = asked = 0
     for b in rows:
@@ -530,7 +530,7 @@ def subtitles_pass():
     print(f"\ndone: {filled} subtitles filled, {titled} titles completed, {asked} questions raised")
 
 
-def covers_pass():
+def covers_pass(given=None):
     """Give every book a cover that is really there, from its own printing.
 
     Order: the matched edition's covers, then its ISBN, then the work's. An
@@ -539,7 +539,7 @@ def covers_pass():
     search that set the first covers picks whichever printing it likes,
     which can put one volume's cover on another volume of the same series.
     """
-    con = connect()
+    con = connect(given)
     rows = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY id")]
     added = swapped = dropped = 0
     for b in rows:

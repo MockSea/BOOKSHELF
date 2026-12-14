@@ -11,7 +11,6 @@ only. GitHub Pages serves docs/ off main, so the site is whatever was last
 pushed: run this after every batch, run the tests, commit docs/ and push.
 """
 
-import argparse
 import json
 import re
 import importlib.util
@@ -113,7 +112,13 @@ def shelves(rows):
 
 def build(given=None, out=DOCS):
     """Render the catalog at `given` into the folder `out`."""
-    rows = books(given)
+    db = location.path(given)
+    to_docs = out.resolve() == DOCS or (
+        out.exists() and DOCS.exists() and out.samefile(DOCS))
+    if to_docs and location.EXAMPLE.exists() and db.samefile(location.EXAMPLE):
+        sys.exit("docs/ is the public site, and that is the made-up catalog. "
+                 "Add --out exports/example")
+    rows = books(db)
     if not TEMPLATE.exists():
         sys.exit(f"missing {TEMPLATE}")
     payload = {
@@ -145,15 +150,10 @@ def build(given=None, out=DOCS):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Build the BOOKSHELF page from the catalog.")
-    location.add_flag(p)
+    p = location.parser(__doc__)
     p.add_argument("--out", metavar="DIR", type=Path, default=DOCS,
                    help="folder to write to (default: docs/, the public site)")
     args = p.parse_args()
-    if (args.catalog and args.out.resolve() == DOCS
-            and Path(args.catalog).expanduser().resolve() == location.EXAMPLE):
-        sys.exit("docs/ is the public site, and that is the made-up catalog. "
-                 "Add --out exports/example")
     build(args.catalog, args.out)
 
 

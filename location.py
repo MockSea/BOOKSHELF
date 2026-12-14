@@ -29,16 +29,21 @@ def add_flag(parser):
                         help=f"the catalog to use (default: the path in {CONFIG})")
 
 
-def flag(argv=None):
-    """--catalog from a command line whose other arguments are read elsewhere."""
-    p = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+def parser(description):
+    """A parser with --catalog on it. It takes no shortened flags, so a mistyped
+    --catalog stops the script and never falls back to the saved path."""
+    p = argparse.ArgumentParser(
+        description=description, allow_abbrev=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     add_flag(p)
-    return p.parse_known_args(argv)[0].catalog
+    return p
 
 
 def path(given=None):
     """The catalog file, or exit saying what to do about it."""
-    if given:
+    if given is not None:
+        if not str(given).strip():
+            sys.exit(f"--catalog was given an empty path.\n{HELP}")
         found, source = Path(given).expanduser().absolute(), "--catalog"
     else:
         try:

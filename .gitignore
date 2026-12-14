@@ -2,10 +2,15 @@
 # of someone's living room are not.
 photos/
 work/
+*.heic
+*.jpg
+*.jpeg
+*.png
 
 # Build output that isn't the site. swipe.html is the private verification
 # page and is only ever published as an artifact.
-swipe.html
+swipe*.html
+!swipe.template.html
 exports/
 __pycache__/
 *.pyc
@@ -15,8 +20,12 @@ __pycache__/
 # The made-up one in example/ is the only database here.
 *.db
 *.db-*
+*.db.*
+*.db3
 *.sqlite*
+*.sql
 !example/catalog.db
+!schema.sql
 
 # working log, local only
 log.md

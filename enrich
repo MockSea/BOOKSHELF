@@ -529,7 +529,7 @@ def describe(ed):
     return f"edition by {ed['edition_match']} ({', '.join(got) or 'nothing new'})"
 
 
-def editions_pass():
+def editions_pass(given=None):
     """Backfill the edition facts for books already matched to a work.
 
     Its own entry point because the work match and the edition match are two
@@ -537,7 +537,7 @@ def editions_pass():
     book on the shelf by the time the second one was being asked. Idempotent:
     it skips anything that already carries an edition key.
     """
-    con = location.connect(location.flag())
+    con = location.connect(given)
     rows = con.execute(
         "SELECT id, title, authors, publisher, ol_work FROM books "
         "WHERE ol_work IS NOT NULL AND ol_edition IS NULL "
@@ -556,7 +556,7 @@ def editions_pass():
     print(f"done: {found} of {len(rows)} tied to an edition")
 
 
-def summaries_pass():
+def summaries_pass(given=None):
     """Fill the blurbs Open Library doesn't have, from Google Books.
 
     Its own entry point for the same reason the edition pass is: the work match
@@ -571,7 +571,7 @@ def summaries_pass():
     if not google_key():
         sys.exit(f"no Google Books key - set GOOGLE_BOOKS_KEY or write {KEY_FILE}")
 
-    con = location.connect(location.flag())
+    con = location.connect(given)
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE summary IS NULL ORDER BY shelf, position").fetchall()
@@ -600,8 +600,9 @@ def summaries_pass():
     print(f"done: {found} of {len(rows)} summaries filled")
 
 
-def main():
-    con = location.connect(location.flag())
+def works_pass(given=None):
+    """Match every book not yet looked up to a work, then to an edition."""
+    con = location.connect(given)
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE enriched_at IS NULL ORDER BY shelf, position"
@@ -660,16 +661,31 @@ def main():
     print(f"done: {hits} matched, {misses} not found")
 
 
-if __name__ == "__main__":
-    if "--editions" in sys.argv:
-        editions_pass()
-    elif "--summaries" in sys.argv:
-        summaries_pass()
-    elif "--subtitles" in sys.argv:
+def main():
+    p = location.parser(__doc__)
+    only = p.add_mutually_exclusive_group()
+    only.add_argument("--editions", action="store_true",
+                      help="only the edition pass, for books already matched to a work")
+    only.add_argument("--summaries", action="store_true",
+                      help="only the blurbs, from Google Books; needs a key")
+    only.add_argument("--subtitles", action="store_true",
+                      help="subtitles, and titles a record shows were cut short")
+    only.add_argument("--covers", action="store_true",
+                      help="covers from the matched edition, each one checked")
+    args = p.parse_args()
+    if args.editions:
+        editions_pass(args.catalog)
+    elif args.summaries:
+        summaries_pass(args.catalog)
+    elif args.subtitles:
         import records
-        records.subtitles_pass()
-    elif "--covers" in sys.argv:
+        records.subtitles_pass(args.catalog)
+    elif args.covers:
         import records
-        records.covers_pass()
+        records.covers_pass(args.catalog)
     else:
-        main()
+        works_pass(args.catalog)
+
+
+if __name__ == "__main__":
+    main()

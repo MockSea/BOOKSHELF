@@ -19,7 +19,10 @@ class El {
   }
   set innerHTML(s) { html.push(String(s)); }
   appendChild(c) { this.children.push(c); }
-  setAttribute() {}
+  // aria-* can't run anything. Any other name could, so it fails the test.
+  setAttribute(name) {
+    if (!/^aria-[a-z]+$/.test(name)) throw new Error(`setAttribute(${name})`);
+  }
   addEventListener() {}
   showModal() {}
   close() {}
