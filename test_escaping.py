@@ -54,10 +54,10 @@ class Parse(HTMLParser):
         self.values.append(data)
 
 
-def written(page):
-    """Every piece of HTML the page's script writes."""
+def written(pages):
+    """For each page, every piece of HTML its script writes."""
     r = subprocess.run([shutil.which("node"), str(HERE / "page_harness.js")],
-                       input=page, stdout=subprocess.PIPE,
+                       input=json.dumps(pages), stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, encoding="utf-8")
     if r.returncode:
         raise AssertionError(f"the page's script failed:\n{r.stderr}")
@@ -75,22 +75,23 @@ class Escaping(unittest.TestCase):
         shutil.copy(EXAMPLE, db)
         con = sqlite3.connect(db)
         con.row_factory = sqlite3.Row
+        pick = "SELECT * FROM books WHERE id IN (?, ?)"
+        cls.original = [dict(r) for r in con.execute(pick, HOSTILE)]
         # SQLite keeps text in an INTEGER column, so those get it too.
         for c in ("position", "year", "page_count", "ol_first_year"):
             con.execute(f"UPDATE books SET {c} = id || ' \"q\" <x-{c} onclick=\"x\"> &lt {c}' "
                         "WHERE id IN (?, ?)", HOSTILE)
         con.commit()
-        cls.rows = [dict(r) for r in con.execute(
-            "SELECT * FROM books WHERE id IN (?, ?)", HOSTILE)]
+        cls.rows = [dict(r) for r in con.execute(pick, HOSTILE)]
         cls.types = {r[1]: r[2] for r in con.execute("PRAGMA table_info(books)")}
         con.close()
         with contextlib.redirect_stdout(io.StringIO()):
             render.build(db, docs)
         cls.page = (docs / "index.html").read_text(encoding="utf-8")
 
-    def problems(self, page):
+    def problems(self, html):
         """What got through as markup, and which values didn't arrive whole."""
-        parsed = [Parse(h) for h in written(page)]
+        parsed = [Parse(h) for h in html]
         out = set().union(*(p.strange for p in parsed))
         seen = [v for p in parsed for v in p.values]
         for row in self.rows:
@@ -108,26 +109,28 @@ class Escaping(unittest.TestCase):
         text = {c for c, t in self.types.items() if t == "TEXT"} - {"status"}
         for c in text:
             for ch in "<>\"'&":
-                self.assertTrue(any(ch in (r[c] or "") for r in self.rows),
+                self.assertTrue(any(ch in (r[c] or "") for r in self.original),
                                 f"no {ch} in {c}")
 
     def test_no_markup_in_the_file(self):
         self.assertNotIn("<x-", self.page)
 
     def test_no_markup_once_the_script_has_run(self):
-        self.assertEqual(self.problems(self.page), set())
+        self.assertEqual(self.problems(written([self.page])[0]), set())
 
     def test_removing_any_esc_call_is_caught(self):
-        calls = [m for m in re.finditer(r"\besc\(|\.map\(esc\)", self.page)]
-        self.assertGreater(len(calls), 20)
-        for m in calls:
+        names, pages = [], []
+        for m in re.finditer(r"\besc\(|\.map\(esc\)", self.page):
             here = self.page[m.start():m.start() + 60].split("\n")[0]
             if any(here.startswith(h) for h in HARMLESS):
                 continue
             plain = m.group().replace("esc", "String")
+            names.append(here)
+            pages.append(self.page[:m.start()] + plain + self.page[m.end():])
+        self.assertGreater(len(pages), 20)
+        for here, html in zip(names, written(pages)):
             with self.subTest(call=here):
-                broken = self.page[:m.start()] + plain + self.page[m.end():]
-                self.assertTrue(self.problems(broken), "nothing noticed")
+                self.assertTrue(self.problems(html), "nothing noticed")
 
 
 if __name__ == "__main__":
