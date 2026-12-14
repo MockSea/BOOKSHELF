@@ -221,7 +221,6 @@
     color: var(--muted); padding: 15px 0; border-bottom: 1px solid var(--line);
   }
   .detailGrid dd { margin: 0; font-size: 14px; padding: 15px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-  .spine { font: 500 13px var(--mono); }
 
   .m-sum { font-size: 14px; line-height: 1.55; color: var(--soft-ink); margin: 0 0 20px; }
   .m-sum cite { display: block; margin-top: 8px; font: 400 11px var(--body); font-style: normal; color: var(--muted); }
@@ -332,7 +331,7 @@
       <div class="tools">
         <label class="search">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg>
-          <input id="q" type="search" placeholder="Search title, author, publisher, spine" aria-label="Search the catalog">
+          <input id="q" type="search" placeholder="Search title, author, publisher" aria-label="Search the catalog">
         </label>
         <select class="sort" id="sort" aria-label="Sort the catalog">
           <option value="shelf">By shelf</option>
@@ -500,12 +499,12 @@ function draw() {
     if (stackFilter !== 'all' && b.shelf !== stackFilter) return false;
     if (stateFilter !== 'all' && state(b) !== stateFilter) return false;
     if (!query) return true;
-    return [b.title, b.subtitle, b.authors, b.publisher, b.spine, b.contributor]
+    return [b.title, b.subtitle, b.authors, b.publisher, b.contributor]
       .filter(Boolean).join(' ').toLowerCase().includes(query);
   }).sort(SORTS[sortKey]);
 
   $('rows').innerHTML = hit.map(b => `
-    <div class="row data" role="row" tabindex="0" data-id="${b.id}">
+    <div class="row data" role="row" tabindex="0" data-i="${BOOKS.indexOf(b)}">
       <span class="thumb" role="cell">${cover(b)}</span>
       <span class="loc" role="cell">${esc(where(b))}</span>
       <span class="title" role="cell">${esc(b.title)}${b.subtitle ? `<span class="sub"><span class="vh">${sep(b)}</span>${esc(b.subtitle)}</span>` : ''}</span>
@@ -523,7 +522,7 @@ function draw() {
 function pick(el) {
   const row = el.closest('.row.data');
   if (!row) return;
-  open(BOOKS.find(b => b.id === Number(row.dataset.id)));
+  open(BOOKS[Number(row.dataset.i)]);
 }
 $('rows').addEventListener('click', e => pick(e.target));
 $('rows').addEventListener('keydown', e => {
@@ -553,9 +552,8 @@ function open(b) {
   $('d-sub').textContent = b.authors || '';
   $('d-state').innerHTML = dot(b) + label(b) + (b.contributor ? ' · ' + esc(b.contributor) + "'s copy" : '');
 
-  const source = b.enrich_source === 'none' ? '' : (b.enrich_source || '');
   $('d-sum').innerHTML = b.summary
-    ? `${esc(b.summary)}<cite>From ${esc(source || 'a catalogue record')}, not from the photograph</cite>`
+    ? `${esc(b.summary)}<cite>From a catalogue record, not from the photograph</cite>`
     : '';
   $('d-sum').hidden = !b.summary;
 
@@ -580,7 +578,6 @@ function open(b) {
 
   const copy = dl([
     ['Location', esc(where(b))],
-    ['Spine reads', b.spine ? `<span class="spine">${esc(b.spine)}</span>` : ''],
     ['Publisher', esc(b.publisher || '')],
     ['Year', b.year || ''],
     ['Edition', esc(b.edition || '')],
@@ -600,9 +597,6 @@ function open(b) {
 
   const record = dl([
     ['Contributor', esc(b.contributor || '')],
-    ['Spine read', b.confidence != null ? Math.round(b.confidence * 100) + '% sure of the letters' : ''],
-    ['Open question', b.question ? esc(b.question) : ''],
-    ['Note', b.notes ? esc(b.notes) : ''],
   ]);
 
   /* Three fields are expected on every book and are the ones a spine cannot
@@ -613,11 +607,12 @@ function open(b) {
     ['ISBN', b.isbn13 || b.isbn10],
   ].filter(([, v]) => !v).map(([k]) => k);
 
-  /* A blank has a reason, and the reason is more use than the blank. */
+  /* A blank has a reason, and the reason is more use than the blank. A first
+     publication year only ever comes from a matched work. */
   const why = tied ? ''
-    : b.ol_work
+    : b.ol_first_year
       ? ' The catalogue has the book but no edition under this imprint, and a year off the wrong printing is worse than none.'
-      : ' Nothing in the catalogue answered to this title and author.';
+      : ' No catalogue edition has been matched to this copy.';
 
   $('d-fields').innerHTML =
     sec('This copy', tied ? 'The spine, and the edition it matches' : 'Read off the photograph', copy) +

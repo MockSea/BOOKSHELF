@@ -15,6 +15,7 @@ library/
   validate            compares every row with its record and its spine
   render              catalog.db -> docs/index.html  (the public site)
   render-swipe        catalog.db -> swipe.html       (private verification)
+  test_public.py      fails if a private column or photo name reaches docs/
   apply-verdicts      swipe verdicts -> catalog.db
   docs/               what GitHub Pages serves; generated, committed
 ```
@@ -143,10 +144,11 @@ part of this repo.
 Live at <https://mocksea.github.io/BOOKSHELF/>.
 
 GitHub Pages serves the `docs/` folder off `main`, so the published site is
-exactly what was last pushed. The loop is two commands and a push:
+exactly what was last pushed. The loop is three commands and a push:
 
 ```sh
-./render          # catalog.db -> docs/index.html
+./render                  # catalog.db -> docs/
+python3 test_public.py    # nothing private got into docs/
 git add -A && git commit -m "catalog: <what changed>" && git push
 ```
 
@@ -154,6 +156,12 @@ git add -A && git commit -m "catalog: <what changed>" && git push
 the database and the site move together, and the repo's history is the history
 of the shelf. A rendered page is a snapshot, so a commit that changes the
 database without re-running `./render` publishes a stale site. Do both.
+
+`PUBLIC_FIELDS` in `render` is the one list of columns that reach `docs/`. The
+page's embedded data, the CSV and the JSON are all built from it. `notes`,
+`question`, `spine`, `confidence` and the photo ids are not on it: they stay in
+`catalog.db`, and `./catalog open` and `./catalog export` still show them. To
+publish another column, add it there and then use it in the template.
 
 `TARGET` in `render` is the denominator on the progress meter. Mo set it to 60.
 

@@ -2,9 +2,10 @@
 """Build the BOOKSHELF page from the catalog.
 
 Reads catalog.db, writes docs/index.html plus docs/bookshelf.csv and
-docs/bookshelf.json (the same rows, public fields only). GitHub Pages serves docs/ off main,
-so the site is whatever was last committed: run this after every batch, commit
-the page next to the database it came from, and push.
+docs/bookshelf.json. All three carry the same rows, PUBLIC_FIELDS only. GitHub
+Pages serves docs/ off main, so the site is whatever was last committed: run
+this after every batch, run the tests, commit the page next to the database it
+came from, and push.
 """
 
 import json
@@ -27,9 +28,10 @@ _spec = importlib.util.spec_from_loader(
 catalog = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catalog)
 
-# What the downloads carry: the book's own facts, as the page's record drawer
-# shows them. Left out on purpose: id, photo_id, spine, confidence, question,
-# notes (they cite photo filenames and prices) and the Open Library work ids.
+# The only columns that reach docs/: the page's embedded data, the CSV and the
+# JSON are all built from this list, so the template can read nothing else.
+# Left out on purpose: id, photo_id, spine, confidence, question, notes (they
+# cite photo filenames and prices) and the Open Library work ids.
 PUBLIC_FIELDS = [
     "shelf", "position", "title", "subtitle", "authors", "publisher", "year",
     "edition", "format", "isbn13", "isbn10", "page_count", "series",
@@ -71,12 +73,9 @@ photographs.">
 def books():
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
-    rows = [dict(r) for r in con.execute(
-        "SELECT * FROM books ORDER BY shelf, position, id")]
-    for r in rows:
-        r.pop("created_at", None)
-        r.pop("updated_at", None)
-    return rows
+    return [dict(r) for r in con.execute(
+        f"SELECT {', '.join(PUBLIC_FIELDS)} FROM books "
+        "ORDER BY shelf, position, id")]
 
 
 def shelves(rows):
@@ -129,10 +128,8 @@ def main():
     html = SKELETON + html.replace(marker, data)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(html)
-    # Same rows as the page, narrowed to PUBLIC_FIELDS.
-    public = [{k: r.get(k) for k in PUBLIC_FIELDS} for r in rows]
-    catalog.write_csv(public, OUT.parent / "bookshelf.csv", PUBLIC_FIELDS, safe=True)
-    catalog.write_json(public, OUT.parent / "bookshelf.json")
+    catalog.write_csv(rows, OUT.parent / "bookshelf.csv", PUBLIC_FIELDS, safe=True)
+    catalog.write_json(rows, OUT.parent / "bookshelf.json")
     done = sum(s["verified"] for s in payload["shelves"])
     print(f"{len(payload['shelves'])}/{TARGET} shelves logged, {done} verified "
           f"({len(rows)} books) -> {OUT}")
