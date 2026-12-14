@@ -113,8 +113,9 @@ def shelves(rows):
 def build(given=None, out=DOCS):
     """Render the catalog at `given` into the folder `out`."""
     db = location.path(given)
-    to_docs = out.resolve() == DOCS or (
-        out.exists() and DOCS.exists() and out.samefile(DOCS))
+    full = out.resolve()
+    to_docs = any(p == DOCS or (p.exists() and DOCS.exists() and p.samefile(DOCS))
+                  for p in (full, *full.parents))
     if to_docs and location.EXAMPLE.exists() and db.samefile(location.EXAMPLE):
         sys.exit("docs/ is the public site, and that is the made-up catalog. "
                  "Add --out exports/example")

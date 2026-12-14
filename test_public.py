@@ -214,7 +214,8 @@ class ExampleRender(Checks, unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             save_path(home, EXAMPLE)
             before = files(HERE / "docs")
-            for args in ((), ("--out", HERE / "docs"), ("--out", HERE / "DOCS")):
+            for args in ((), ("--out", HERE / "docs"), ("--out", HERE / "DOCS"),
+                         ("--out", HERE / "docs" / "example")):
                 r = self.run_render(*args, home=home)
                 if args and not args[1].exists():
                     continue  # a disk that tells DOCS from docs
@@ -247,8 +248,8 @@ class CommandLines(unittest.TestCase):
 
     def test_a_bad_flag_stops_every_script(self):
         for script, rest in self.SCRIPTS.items():
-            for bad, says in ((["--catalgo", "other.db"], "unrecognized arguments"),
-                              (["--cat", "other.db"], "unrecognized arguments"),
+            for bad, says in ((["--catalgo=other.db"], "unrecognized arguments"),
+                              (["--cat=other.db"], "unrecognized arguments"),
                               (["--catalog", ""], "empty path"),
                               (["--catalog", " "], "empty path")):
                 with (self.subTest(script=script, bad=bad),
@@ -265,8 +266,7 @@ class CommandLines(unittest.TestCase):
                         timeout=20, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                     self.assertNotEqual(r.returncode, 0)
                     self.assertNotIn("Traceback", r.stderr)
-                    if script != "catalog" or says == "empty path":
-                        self.assertIn(says, r.stderr)
+                    self.assertIn(says, r.stderr)
                     self.assertEqual(mine.read_bytes(), EXAMPLE.read_bytes())
                     self.assertFalse((Path(home) / "site").exists())
 

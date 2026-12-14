@@ -62,19 +62,32 @@ sqlite3 ~/.local/share/bookshelf/catalog.db < schema.sql
 ### A working copy that still has `catalog.db` in it
 
 Older versions of this repo tracked the catalog. **Pulling this version deletes
-`catalog.db` from the working copy**, so move the data out first:
+`catalog.db` from the working copy**, so move the data out first. From the
+working copy:
 
 ```sh
 mkdir -p ~/.local/share/bookshelf ~/.config/bookshelf
 new=~/.local/share/bookshelf/catalog.db
-ls "$new"                                # must say there is no such file
-sqlite3 catalog.db ".backup '$new'"
-for db in catalog.db "$new"; do          # the two must print the same counts
-  sqlite3 "$db" "SELECT count(*) FROM books; SELECT count(*) FROM photos; PRAGMA integrity_check"
-done
-echo "$new" > ~/.config/bookshelf/catalog.path
+[ -s catalog.db ] && [ ! -e "$new" ] &&
+  sqlite3 catalog.db ".backup '$new'" &&
+  sqlite3 "$new" "PRAGMA integrity_check; SELECT count(*) FROM books; SELECT count(*) FROM photos" &&
+  sqlite3 catalog.db "SELECT count(*) FROM books; SELECT count(*) FROM photos" &&
+  echo "$new" > ~/.config/bookshelf/catalog.path && echo moved
+```
+
+It prints `ok`, the copy's two counts, the same two counts from the old file, and
+`moved`. If `moved` is missing or the counts differ, stop: nothing has been
+deleted. It does nothing when there is already a catalog at the new place.
+
+Only after that, pull:
+
+```sh
 git pull
 ```
+
+If git refuses because `catalog.db` has local changes, the old file is still
+there. Check the copy's counts once more, move the old file out of the working
+copy, run `git checkout -- catalog.db`, and pull again.
 
 ### Backup
 
