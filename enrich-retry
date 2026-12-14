@@ -8,9 +8,11 @@ finds those. The match test is unchanged, so a looser query does not mean a
 looser standard for what counts as the same book.
 """
 
-import sqlite3, sys, time
+import sys, time
 from pathlib import Path
 import urllib.parse
+
+import location
 
 # `enrich` has no .py suffix, so it needs the loader named outright.
 import importlib.util
@@ -65,8 +67,7 @@ def freetext(book):
 
 
 def main():
-    con = sqlite3.connect(E.DB)
-    con.row_factory = sqlite3.Row
+    con = location.connect(location.flag())
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE enrich_source = 'none' OR enriched_at IS NULL "

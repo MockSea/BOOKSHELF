@@ -23,7 +23,8 @@ import json, re, sqlite3, sys, time, urllib.parse, urllib.request
 import unicodedata
 from pathlib import Path
 
-DB = Path(__file__).resolve().parent / "catalog.db"
+import location
+
 UA = "BOOKSHELF/1.0 (personal library catalogue; github.com/MockSea/BOOKSHELF)"
 PAUSE = 0.4  # Open Library is unmetered; Google Books has a daily quota
 
@@ -536,8 +537,7 @@ def editions_pass():
     book on the shelf by the time the second one was being asked. Idempotent:
     it skips anything that already carries an edition key.
     """
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+    con = location.connect(location.flag())
     rows = con.execute(
         "SELECT id, title, authors, publisher, ol_work FROM books "
         "WHERE ol_work IS NOT NULL AND ol_edition IS NULL "
@@ -571,8 +571,7 @@ def summaries_pass():
     if not google_key():
         sys.exit(f"no Google Books key - set GOOGLE_BOOKS_KEY or write {KEY_FILE}")
 
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+    con = location.connect(location.flag())
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE summary IS NULL ORDER BY shelf, position").fetchall()
@@ -602,8 +601,7 @@ def summaries_pass():
 
 
 def main():
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+    con = location.connect(location.flag())
     rows = con.execute(
         "SELECT id, title, subtitle, authors, publisher FROM books "
         "WHERE enriched_at IS NULL ORDER BY shelf, position"

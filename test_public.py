@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Nothing private reaches docs/, which is what the public site serves.
+"""Nothing private reaches docs/ or any other file in this public repo.
 
-    python3 test_public.py
+    python3 -m unittest        this file and test_escaping.py
 
-Two halves: the files in docs/ as they are now, and a fresh render of a
-made-up catalog in which every column holds a marker of its own.
+Checks the files in docs/ as they are now, a fresh render of the made-up
+catalog, a fresh render of a book whose every column holds a marker of its own,
+and the files git tracks or would add.
 """
 
 import contextlib
@@ -12,13 +13,18 @@ import csv
 import importlib.util
 import io
 import json
+import os
+import re
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+EXAMPLE = HERE / "example" / "catalog.db"
 _spec = importlib.util.spec_from_loader(
     "render", SourceFileLoader("render", str(HERE / "render")))
 render = importlib.util.module_from_spec(_spec)
@@ -33,7 +39,7 @@ PUBLIC = {
     "subjects", "summary", "cover_url", "ol_edition",
 }
 STATUSES = {"confirmed", "unverified"}
-PHOTO_NAME = "img_"
+PHOTO_NAME = "img" + "_"  # in two parts, so this file doesn't contain one
 
 
 def page_data(html):
@@ -114,19 +120,14 @@ class FreshRender(Checks, unittest.TestCase):
         cls.columns = [r[1] for r in con.execute("PRAGMA table_info(books)")]
         row = {c: f"marker-{c}-end" for c in cls.columns}
         row.update(id=987654321, shelf="1A", status="needs_input",
-                   notes="marker-notes-end IMG_0001")
+                   notes="marker-notes-end " + PHOTO_NAME.upper() + "0001")
         con.execute(f"INSERT INTO books ({', '.join(row)}) "
                     f"VALUES ({', '.join('?' * len(row))})", list(row.values()))
         con.commit()
         con.close()
 
-        saved = render.DB, render.OUT
-        render.DB, render.OUT = db, cls.docs / "index.html"
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                render.main()
-        finally:
-            render.DB, render.OUT = saved
+        with contextlib.redirect_stdout(io.StringIO()):
+            render.build(db, cls.docs)
 
     def test_no_private_value_anywhere(self):
         private = [c for c in self.columns if c not in PUBLIC]
@@ -140,6 +141,102 @@ class FreshRender(Checks, unittest.TestCase):
     def test_public_values_do_arrive(self):
         for name, text in files(self.docs).items():
             self.assertTrue("marker-title-end" in text, name)
+
+
+class ExampleRender(Checks, unittest.TestCase):
+    """The made-up catalog renders through the command line, as a stranger would."""
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.docs = Path(tmp.name) / "site"
+        cls.run_render("--catalog", EXAMPLE, "--out", cls.docs, check=True)
+
+    @staticmethod
+    def run_render(*args, home=None, check=False):
+        env = dict(os.environ, HOME=str(home)) if home else None
+        return subprocess.run([sys.executable, str(HERE / "render"), *map(str, args)],
+                              env=env, check=check, encoding="utf-8",
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def test_every_book_is_on_the_page(self):
+        data = page_data((self.docs / "index.html").read_text(encoding="utf-8"))
+        con = sqlite3.connect(EXAMPLE)
+        self.addCleanup(con.close)
+        titles = {r[0] for r in con.execute("SELECT title FROM books")}
+        self.assertEqual({b["title"] for b in data["books"]}, titles)
+
+    def test_same_tables_as_the_schema(self):
+        def tables(con):
+            return {t: [tuple(r[1:]) for r in con.execute(f"PRAGMA table_info({t})")]
+                    for t, in con.execute("SELECT name FROM sqlite_master "
+                                          "WHERE type = 'table'")}
+        example, schema = sqlite3.connect(EXAMPLE), sqlite3.connect(":memory:")
+        self.addCleanup(example.close)
+        self.addCleanup(schema.close)
+        schema.executescript((HERE / "schema.sql").read_text(encoding="utf-8"))
+        self.assertEqual(tables(example), tables(schema))
+
+    def test_path_from_the_config_file(self):
+        with tempfile.TemporaryDirectory() as home:
+            config = Path(home) / ".config" / "bookshelf" / "catalog.path"
+            config.parent.mkdir(parents=True)
+            config.write_text(f"{EXAMPLE}\n", encoding="utf-8")
+            r = self.run_render("--out", Path(home) / "site", home=home)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_missing_catalog_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as home:
+            out, gone = Path(home) / "site", Path(home) / "gone.db"
+            for args, says in (((), "No catalog path given"),
+                               (("--catalog", gone), f"No catalog at {gone}")):
+                r = self.run_render("--out", out, *args, home=home)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(says, r.stderr)
+                self.assertIn("--catalog /path/to/catalog.db", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(out.exists())
+            self.assertFalse(gone.exists())
+
+    def test_the_example_never_lands_in_docs(self):
+        r = self.run_render("--catalog", EXAMPLE)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--out", r.stderr)
+
+
+def repo_files():
+    """{path: bytes} for what git tracks, plus what `git add -A` would add."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(HERE), *args], check=True,
+                              stdout=subprocess.PIPE).stdout
+    names = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    out = {}
+    for name in filter(None, names.decode("utf-8").split("\0")):
+        f = HERE / name
+        out[name] = f.read_bytes() if f.is_file() else git("show", f":{name}")
+    return out
+
+
+def is_catalog(name, data):
+    return (data.startswith(b"SQLite format 3\0")
+            or re.search(r"\.(db|sqlite3?)(-\w+)?$", name.lower()) is not None)
+
+
+@unittest.skipUnless((HERE / ".git").exists(), "not a git checkout")
+class RepoFiles(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = repo_files()
+
+    def test_only_the_made_up_catalog(self):
+        self.assertEqual([n for n, data in self.files.items() if is_catalog(n, data)],
+                         ["example/catalog.db"])
+
+    def test_no_photo_filename_in_any_file(self):
+        needle = PHOTO_NAME.encode()
+        self.assertEqual([n for n, data in self.files.items()
+                          if needle in data.lower() or needle in n.lower().encode()], [])
 
 
 if __name__ == "__main__":

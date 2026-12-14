@@ -4,16 +4,16 @@
 The private half of BOOKSHELF. Same catalogue, one book at a time, so Mo can
 say good or off without reading a table. Verdicts land in the artifact's own
 store, not here; `read_db` pulls them back and `apply-verdicts` writes them
-into catalog.db.
+into the catalog.
 """
 
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
+import location
+
 HERE = Path(__file__).resolve().parent
-DB = HERE / "catalog.db"
 OUT = HERE / "swipe.html"
 TEMPLATE = HERE / "swipe.template.html"
 
@@ -27,8 +27,7 @@ FIELDS = (
 
 
 def books():
-    con = sqlite3.connect(DB)
-    con.row_factory = sqlite3.Row
+    con = location.connect(location.flag())
     rows = con.execute(
         f"SELECT {', '.join(FIELDS)} FROM books ORDER BY shelf, position, id")
     return [{k: v for k, v in dict(r).items() if v not in (None, "")}

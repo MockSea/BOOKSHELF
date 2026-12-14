@@ -10,11 +10,13 @@ exports/
 __pycache__/
 *.pyc
 
-# SQLite working files. catalog.db itself IS tracked - it's the source of
-# truth the site is rendered from.
-catalog.db-journal
-catalog.db-wal
-catalog.db-shm
+# The catalog holds private columns, so it lives outside this repo (README,
+# "Where the catalog lives"). These lines keep a stray copy out of a commit.
+# The made-up one in example/ is the only database here.
+*.db
+*.db-*
+*.sqlite*
+!example/catalog.db
 
 # working log, local only
 log.md

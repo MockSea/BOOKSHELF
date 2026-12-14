@@ -6,19 +6,73 @@ Cataloging the books on Mo's shelves from photographs.
 library/
   catalog             CLI over the database
   schema.sql          the schema, with the reasoning in comments
-  catalog.db          SQLite, tracked - the source of truth
+  location.py         finds the catalog, which is not in this repo
+  example/catalog.db  a small made-up catalog, for trying things and for tests
   photos/             shelf photos as sent (gitignored)
   exports/            generated JSON/CSV for whatever comes next
   enrich              Open Library: the work, then the printing on the shelf
   enrich-retry        re-runs the misses with looser matching
   records.py          subtitles, covers and checks against the matched records
   validate            compares every row with its record and its spine
-  render              catalog.db -> docs/index.html  (the public site)
-  render-swipe        catalog.db -> swipe.html       (private verification)
-  test_public.py      fails if a private column or photo name reaches docs/
-  apply-verdicts      swipe verdicts -> catalog.db
+  render              the catalog -> docs/       (the public site)
+  render-swipe        the catalog -> swipe.html  (private verification)
+  test_public.py      fails if anything private is in docs/ or tracked by git
+  test_escaping.py    fails if text from the catalog becomes markup on the page
+  page_harness.js     runs the page's script for test_escaping.py
+  apply-verdicts      swipe verdicts -> the catalog
   docs/               what GitHub Pages serves; generated, committed
 ```
+
+## Try it without Mo's catalog
+
+```sh
+./render --catalog example/catalog.db --out exports/example
+open exports/example/index.html
+python3 -m unittest          # needs node, to run the page's script
+```
+
+Every book in `example/catalog.db` is made up. It has the same tables as
+`schema.sql`. Two of its books are full of quotes and markup on purpose, to test
+that the page prints them as plain text.
+
+## Where the catalog lives
+
+The catalog is the source of truth, and it holds columns that aren't public
+(notes, questions, photo names). This repo is public, so the catalog isn't in
+it. It lives at `~/.local/share/bookshelf/catalog.db` on Mo's Mac, and every
+script finds it through one line in a config file:
+
+```sh
+mkdir -p ~/.config/bookshelf
+echo ~/.local/share/bookshelf/catalog.db > ~/.config/bookshelf/catalog.path
+```
+
+`--catalog PATH` on any script overrides that line for one run. With neither, or
+when the file isn't there, the script stops and says so.
+
+To start a new, empty catalog:
+
+```sh
+mkdir -p ~/.local/share/bookshelf
+sqlite3 ~/.local/share/bookshelf/catalog.db < schema.sql
+```
+
+### Backup
+
+Git keeps no copy of the catalog, so it needs its own backup. The folder
+`~/.local/share/bookshelf/` has to be in the Mac's regular backup. Before a batch
+of changes, take a dated copy as well:
+
+```sh
+cd ~/.local/share/bookshelf
+sqlite3 catalog.db ".backup 'catalog-$(date +%F).db'"
+sqlite3 "catalog-$(date +%F).db" "SELECT count(*) FROM books"   # check it opens
+```
+
+Use `.backup`, not `cp`: recent changes can still be in `catalog.db-wal`, and a
+plain copy of `catalog.db` misses them. To restore, move `catalog.db`,
+`catalog.db-wal` and `catalog.db-shm` aside and put the copy in place as
+`catalog.db`.
 
 ## The rule
 
@@ -144,23 +198,27 @@ part of this repo.
 Live at <https://mocksea.github.io/BOOKSHELF/>.
 
 GitHub Pages serves the `docs/` folder off `main`, so the published site is
-exactly what was last pushed. The loop is three commands and a push:
+exactly what was last pushed. To add books and publish:
 
 ```sh
-./render                  # catalog.db -> docs/
-python3 test_public.py    # nothing private got into docs/
-git add -A && git commit -m "catalog: <what changed>" && git push
+./catalog photo ~/path/to/shelf.heic --shelf 5A     # prints the photo's id
+./catalog add title="Dune" authors="Herbert, Frank" photo_id=17 shelf=5A position=1
+./catalog open            # what still needs an answer from Mo
+./render                  # the catalog -> docs/
+python3 -m unittest       # nothing private in docs/ or in any other file here
+git add docs && git commit -m "catalog: <what changed>" && git push
 ```
 
-`catalog.db` is committed alongside the page it generated, which is the point:
-the database and the site move together, and the repo's history is the history
-of the shelf. A rendered page is a snapshot, so a commit that changes the
-database without re-running `./render` publishes a stale site. Do both.
+`./enrich` and the passes after it are optional, between adding and rendering.
+A rendered page is a snapshot, so a change to the catalog shows up on the site
+only after `./render` and a push.
+
+Commit messages are public too: leave out notes and photo filenames.
 
 `PUBLIC_FIELDS` in `render` is the one list of columns that reach `docs/`. The
 page's embedded data, the CSV and the JSON are all built from it. `notes`,
 `question`, `spine`, `confidence` and the photo ids are not on it: they stay in
-`catalog.db`, and `./catalog open` and `./catalog export` still show them. To
+the catalog, and `./catalog open` and `./catalog export` still show them. To
 publish another column, add it there and then use it in the template.
 
 `TARGET` in `render` is the denominator on the progress meter. Mo set it to 60.

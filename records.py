@@ -22,6 +22,8 @@ from pathlib import Path
 import importlib.util
 from importlib.machinery import SourceFileLoader
 
+import location
+
 HERE = Path(__file__).resolve().parent
 _loader = SourceFileLoader("enrich", str(HERE / "enrich"))
 E = importlib.util.module_from_spec(importlib.util.spec_from_loader("enrich", _loader))
@@ -179,8 +181,8 @@ def offered(rec_json):
 def propose_title(book, rec):
     """A fuller title, but only where the edition and the work both give the
     same longer one and ours is part of it. The spine is where we read the
-    title, and a spine leaves words off ("Bubble or Revolution?" under a
-    small "Blockchain"); one record saying so is not enough to change it."""
+    title, and a spine can leave words off or set them too small to read; one
+    record saying so is not enough to change it."""
     et, _ = offered(rec["ed"])
     wt, _ = offered(rec["work"])
     if not et or not wt or E.norm(et) != E.norm(wt):
@@ -236,8 +238,8 @@ def propose_subtitle(book, rec):
         return "fill", ws, "work"
     if wk_ok:
         # No printing tied, so the work's subtitle stands only if every
-        # printing on record carries it. Pure War's 2008 reissue added
-        # "Twenty Five Years Later"; the 1997 one has no subtitle at all.
+        # printing on record carries it. A reissue can add a subtitle that the
+        # first printing never had.
         eds = editions(book.get("ol_work"))
         subs = {E.norm(offered(e)[1] or "") for e in eds}
         if eds and subs == {E.norm(ws)}:
@@ -464,10 +466,7 @@ def _spine_volume(spine):
 # --- passes ----------------------------------------------------------------
 
 def connect():
-    import sqlite3
-    con = sqlite3.connect(E.DB)
-    con.row_factory = sqlite3.Row
-    return con
+    return location.connect(location.flag())
 
 
 def ask(con, book, question):
@@ -537,8 +536,8 @@ def covers_pass():
     Order: the matched edition's covers, then its ISBN, then the work's. An
     existing cover is kept unless it fails to load, or the book is tied to an
     edition by imprint and that edition has a cover of its own - the work
-    search that set the first covers picks whichever printing it likes, and
-    a Saga volume came out wearing another volume's cover that way.
+    search that set the first covers picks whichever printing it likes,
+    which can put one volume's cover on another volume of the same series.
     """
     con = connect()
     rows = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY id")]
