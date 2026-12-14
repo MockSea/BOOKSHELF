@@ -71,11 +71,16 @@ photographs.">
 
 
 def books():
+    """The public rows. `status` is only ever "confirmed" or "unverified"."""
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
-    return [dict(r) for r in con.execute(
+    rows = [dict(r) for r in con.execute(
         f"SELECT {', '.join(PUBLIC_FIELDS)} FROM books "
         "ORDER BY shelf, position, id")]
+    for r in rows:
+        if r["status"] != "confirmed":
+            r["status"] = "unverified"
+    return rows
 
 
 def shelves(rows):

@@ -302,7 +302,7 @@
     <div class="wrap">
       <p class="eyebrow">A public index of a library in progress</p>
       <h1>A library,<br>being cataloged.</h1>
-      <p class="dek">Photographs go in, rows come out. Every row records what was actually printed on the spine, and whether anyone has checked it since.</p>
+      <p class="dek">Photographs go in, rows come out. Every row says which book is on the shelf, and whether anyone has checked it.</p>
 
       <div class="progressBlock">
         <div class="progressTop">
@@ -398,8 +398,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const where = b => (b.shelf || '?') + (b.position ? '#' + b.position : '');
 /* Two claims are all the page makes about a row: somebody checked it, or
-   nobody has. The db keeps a third state for spines a photo couldn't settle,
-   but that is Moxy's queue, not a status a reader needs to sort through. */
+   nobody has. */
 const verified = b => b.status === 'confirmed';
 const state = b => verified(b) ? 'confirmed' : 'unverified';
 const label = b => verified(b) ? 'Verified' : 'Logged';
@@ -579,19 +578,19 @@ function open(b) {
   const copy = dl([
     ['Location', esc(where(b))],
     ['Publisher', esc(b.publisher || '')],
-    ['Year', b.year || ''],
+    ['Year', esc(b.year || '')],
     ['Edition', esc(b.edition || '')],
     ['Format', esc(b.format || '')],
     ['ISBN', esc(b.isbn13 || b.isbn10 || '')],
-    ['Pages', tied ? (b.page_count || '') : ''],
+    ['Pages', tied ? esc(b.page_count || '') : ''],
     ['Cataloged as', tied
       ? `<a href="https://openlibrary.org${esc(edKey)}" target="_blank" rel="noopener">${esc(edKey.split('/').pop())}</a>`
       : ''],
   ]);
 
   const work = dl([
-    ['First published', b.ol_first_year || ''],
-    ['Pages', tied ? '' : (b.page_count || '')],
+    ['First published', esc(b.ol_first_year || '')],
+    ['Pages', tied ? '' : esc(b.page_count || '')],
     ['Series', [b.series, b.series_index].filter(Boolean).map(esc).join(' ')],
   ]);
 

@@ -24,7 +24,15 @@ _spec = importlib.util.spec_from_loader(
 render = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(render)
 
-PUBLIC = set(render.PUBLIC_FIELDS)
+# Written out here, not read from `render`, so making a column public takes a
+# change in both files.
+PUBLIC = {
+    "shelf", "position", "title", "subtitle", "authors", "publisher", "year",
+    "edition", "format", "isbn13", "isbn10", "page_count", "series",
+    "series_index", "language", "contributor", "status", "ol_first_year",
+    "subjects", "summary", "cover_url", "ol_edition",
+}
+STATUSES = {"confirmed", "unverified"}
 PHOTO_NAME = "img_"
 
 
@@ -52,6 +60,7 @@ class Checks:
         self.assertTrue(data["books"])
         for book in data["books"]:
             self.assertEqual(set(book), PUBLIC)
+            self.assertIn(book["status"], STATUSES)
         for shelf in data["shelves"]:
             self.assertEqual(set(shelf), {"shelf", "books", "confirmed",
                                           "stacks", "verified"})
@@ -63,6 +72,7 @@ class Checks:
         self.assertTrue(rows)
         for row in rows:
             self.assertEqual(set(row), PUBLIC)
+            self.assertIn(row["status"], STATUSES)
 
     def test_csv_has_only_public_fields(self):
         with (self.docs / "bookshelf.csv").open(newline="", encoding="utf-8") as fh:
@@ -71,6 +81,8 @@ class Checks:
         self.assertGreater(len(rows), 1)
         for row in rows:
             self.assertEqual(len(row), len(render.PUBLIC_FIELDS))
+        for row in rows[1:]:
+            self.assertIn(row[rows[0].index("status")], STATUSES)
 
     def test_no_photo_filename(self):
         for name, text in files(self.docs).items():
