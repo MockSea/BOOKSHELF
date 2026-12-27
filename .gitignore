@@ -2,19 +2,30 @@
 # of someone's living room are not.
 photos/
 work/
+*.heic
+*.jpg
+*.jpeg
+*.png
 
 # Build output that isn't the site. swipe.html is the private verification
 # page and is only ever published as an artifact.
-swipe.html
+swipe*.html
+!swipe.template.html
 exports/
 __pycache__/
 *.pyc
 
-# SQLite working files. catalog.db itself IS tracked - it's the source of
-# truth the site is rendered from.
-catalog.db-journal
-catalog.db-wal
-catalog.db-shm
+# The catalog holds private columns, so it lives outside this repo (README,
+# "Where the catalog lives"). These lines keep a stray copy out of a commit.
+# The made-up one in example/ is the only database here.
+*.db
+*.db-*
+*.db.*
+*.db3
+*.sqlite*
+*.sql
+!example/catalog.db
+!schema.sql
 
 # working log, local only
 log.md

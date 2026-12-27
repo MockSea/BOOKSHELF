@@ -11,8 +11,9 @@ can settle (it becomes a question) or a difference of form (it is listed).
 Clear errors get fixed by hand, with the old value kept in notes.
 """
 
-import sys
 from collections import Counter
+
+import location
 import records as R
 
 FIELDS = ("title", "subtitle", "authors", "year", "publisher", "isbn13", "edition")
@@ -28,8 +29,11 @@ QUESTION = {
 
 
 def main():
-    apply = "--apply" in sys.argv
-    con = R.connect()
+    p = location.parser(__doc__)
+    p.add_argument("--apply", action="store_true",
+                   help="park every unsettled disagreement at needs_input")
+    args = p.parse_args()
+    con = R.connect(args.catalog)
     rows = [dict(r) for r in con.execute("SELECT * FROM books ORDER BY id")]
     checked, differ = Counter(), Counter()
     flagged = 0
@@ -48,7 +52,7 @@ def main():
         for field, ours, theirs, source, sev in R.check(b, rec):
             differ[(field, sev)] += 1
             print(f"[{b['id']:>3}] {sev:<5} {field:<9} ours={ours!r}  {source}={theirs!r}")
-            if apply and sev in ("doubt", "error") and field in QUESTION:
+            if args.apply and sev in ("doubt", "error") and field in QUESTION:
                 q = QUESTION[field].format(ours=ours, theirs=theirs, source=source)
                 flagged += R.ask(con, b, q)
     con.commit()
@@ -60,7 +64,7 @@ def main():
               f"{differ[(f, 'doubt')]:>5} {differ[(f, 'error')]:>5}")
     print(f"\n{len(rows)} rows; {sum(1 for b in rows if b['ol_work'] or b['ol_edition'])} "
           f"with a matched record, {sum(1 for b in rows if b['ol_edition'])} with an edition")
-    if apply:
+    if args.apply:
         print(f"{flagged} new questions written")
 
 
